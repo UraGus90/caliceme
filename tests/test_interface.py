@@ -6,7 +6,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 pytest.importorskip("PySide6")
 
 from PySide6.QtCore import Qt  # noqa: E402
-from PySide6.QtWidgets import QApplication, QComboBox  # noqa: E402
+from PySide6.QtWidgets import QApplication, QComboBox, QMessageBox  # noqa: E402
 
 from caliceme.interface import CAMPOS, JanelaPrincipal, ler_numero  # noqa: E402
 
@@ -77,3 +77,36 @@ def test_desenha_qualquer_medida(janela, esquema, medidas):
 
 def test_ler_numero():
     assert ler_numero(" 12,5 ") == ler_numero("12.5") == 12.5
+
+
+def test_botao_dxf_so_com_dimensionamento_aprovado(janela):
+    assert not janela.botao_dxf.isEnabled()
+    preencher(janela, comprimento="50")
+    janela.calcular()
+    assert not janela.resultado.atende and not janela.botao_dxf.isEnabled()
+    preencher(janela)
+    janela.calcular()
+    assert janela.resultado.atende and janela.botao_dxf.isEnabled()
+    janela.controles["folga"].setText("6")
+    assert not janela.botao_dxf.isEnabled()
+
+
+def test_gera_dxf_corrigindo_d_linha(janela, tmp_path, monkeypatch):
+    pytest.importorskip("ezdxf")
+    from caliceme import interface
+
+    arquivo, perguntas = tmp_path / "calice.dxf", []
+    respostas = [QMessageBox.StandardButton.Yes, QMessageBox.StandardButton.No]
+    monkeypatch.setattr(
+        interface.QMessageBox, "question",
+        lambda *a: perguntas.append(a[2]) or respostas[len(perguntas) - 1],
+    )
+    monkeypatch.setattr(
+        interface.QFileDialog, "getSaveFileName", lambda *a: (str(arquivo), "")
+    )
+    preencher(janela, bitola="16")
+    janela.calcular()
+    janela.botao_dxf.click()
+    assert "d'" in perguntas[0] and "salvo" in perguntas[1]
+    assert janela.controles["d_linha"].text() == "6,7"
+    assert janela.resultado.atende and arquivo.stat().st_size > 10_000

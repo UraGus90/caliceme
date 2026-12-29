@@ -22,6 +22,8 @@ Para gerar o executável em `dist/`, rode `build.ps1` no PowerShell.
 ## Arquivos
 
 - `caliceme/calculo.py`: fórmulas e verificações, com o item da norma ao lado
+- `caliceme/detalhamento.py`: escolha e posição das barras
+- `caliceme/dxf.py`: desenho do detalhamento
 - `caliceme/relatorio.py`: texto e gravação do relatório
 - `caliceme/interface.py`, `desenho.py`, `tema.py`: janela, desenhos e cores
 - `tests/`: `python -m pytest`. `gabarito_csharp.txt` tem 600 casos calculados
@@ -57,6 +59,21 @@ A norma deixa margem nestes pontos:
 - Os mínimos de 7.7.5.7 são aplicados a cada parede.
 - Os cobrimentos por classe são os do programa original. Não foram conferidos
   com a NBR 6118.
+
+## Detalhamento em DXF
+
+O botão **Gerar DXF** só fica ativo quando todas as verificações são atendidas.
+O arquivo está em cm e traz formas, armação em planta e nas paredes, dobramento,
+lista de aço e notas. Critérios do arranjo, que são escolhas do programa:
+
+- Tirante em alças (U invertido) nos quatro cantos, com a bitola informada. Se o
+  centro das barras ficar além do d' informado, o programa propõe corrigir d' e
+  recalcular.
+- Estribos fechados em cada parede, cruzados nos cantos. Os principais (As,hp)
+  ficam no terço superior do embutimento e os demais (As,hs) a até 20 cm.
+- Verticais secundárias a até 10 cm nas duas faces, com bitola de até C/15.
+- Ancoragem reta na fundação pela NBR 6118, com o fck do cálice.
+- A fundação é esquemática e precisa de projeto próprio.
 
 ## Fora do escopo
 

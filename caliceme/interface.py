@@ -20,6 +20,7 @@ from caliceme.calculo import (
     Configuracao, DadosInvalidos, Entrada, Resultado, calcular, quantidade_barras,
 )
 from caliceme.desenho import Desenho
+from caliceme.detalhamento import Detalhamento, DetalhamentoInviavel, detalhar
 from caliceme.relatorio import ROTULOS, armaduras, gerar_texto, numero, salvar
 from caliceme.tema import CLARO, ESCURO, RECURSOS, estilo
 
@@ -120,6 +121,7 @@ class JanelaPrincipal(QWidget):
         self.controles: dict[str, QLineEdit | QComboBox] = {}
         self.texto_relatorio: str | None = None
         self.resultado: Resultado | None = None
+        self.dados: tuple[Configuracao, Entrada] | None = None
         self.tema = CLARO
 
         raiz = QGridLayout(self)
@@ -230,8 +232,12 @@ class JanelaPrincipal(QWidget):
         self.botao_salvar.setToolTip("Ctrl+S")
         self.botao_salvar.setEnabled(False)
         self.botao_salvar.clicked.connect(self.salvar_relatorio)
+        self.botao_dxf = QPushButton("Gerar DXF")
+        self.botao_dxf.clicked.connect(self.gerar_dxf)
+        self._liberar_dxf(None)
         sobre = QPushButton("Sobre")
         sobre.clicked.connect(lambda: QMessageBox.about(self, "Sobre", SOBRE))
+        topo.addWidget(self.botao_dxf)
         topo.addWidget(self.botao_salvar)
         topo.addWidget(sobre)
         coluna.addLayout(topo)
@@ -337,13 +343,26 @@ class JanelaPrincipal(QWidget):
                 continue
         self.desenho.atualizar(medidas)
         if self.resultado is not None:
-            self.resultado = self.texto_relatorio = self.desenho.lemb_min = None
+            self.resultado = self.dados = None
+            self.texto_relatorio = self.desenho.lemb_min = None
             self.botao_salvar.setEnabled(False)
+            self._liberar_dxf(None)
             self.tabela.hide()
             self.verificacoes.hide()
             self.situacao.setStyleSheet("")
             self.situacao.setText("Dados alterados")
             self.resumo.setText("Calcule de novo para atualizar os resultados.")
+
+    def _liberar_dxf(self, res: Resultado | None) -> None:
+        """O detalhamento só fica disponível com todas as verificações atendidas."""
+        self.botao_dxf.setEnabled(res is not None and res.atende)
+        if res is None:
+            dica = "Disponível depois de calcular"
+        elif res.atende:
+            dica = "Detalhamento do cálice: formas, armação e lista de aço"
+        else:
+            dica = "Indisponível: há verificações da norma não atendidas"
+        self.botao_dxf.setToolTip(dica)
 
     def _mostrar_erro(self, texto: str) -> None:
         self.erro.setText(texto)
@@ -396,9 +415,10 @@ class JanelaPrincipal(QWidget):
             self._mostrar_erro(str(erro))
             return
         self.erro.hide()
-        self.resultado = res
+        self.resultado, self.dados = res, dados
         self.texto_relatorio = gerar_texto(*dados, res)
         self.botao_salvar.setEnabled(True)
+        self._liberar_dxf(res)
         self.desenho.lemb_min = res.l_emb_min
         self.desenho.update()
         self._mostrar(res)
@@ -457,22 +477,73 @@ class JanelaPrincipal(QWidget):
     def salvar_relatorio(self) -> None:
         if self.texto_relatorio is None:
             return
+        texto = self.texto_relatorio
+        self._gravar(
+            "Salvar relatório", "relatorio.rtf", "Rich Text (*.rtf);;Texto (*.txt)",
+            lambda caminho: salvar(caminho, texto),
+        )
+
+    def _detalhar(self) -> Detalhamento | None:
+        """Arranja as barras e, com o aval do usuário, corrige d' e recalcula."""
+        while self.resultado is not None and self.resultado.atende:
+            try:
+                return detalhar(*self.dados, self.resultado)
+            except DetalhamentoInviavel as erro:
+                if erro.d_linha is None:
+                    QMessageBox.warning(self, "Detalhamento", str(erro))
+                    return None
+                novo = numero(erro.d_linha)
+                resposta = QMessageBox.question(
+                    self, "Detalhamento",
+                    f"{erro}\n\nMudar d' para {novo} cm e recalcular?",
+                )
+                if resposta != QMessageBox.StandardButton.Yes:
+                    return None
+                self.controles["d_linha"].setText(novo)
+                self.calcular()
+        QMessageBox.warning(
+            self, "Detalhamento",
+            "Com o novo d', o dimensionamento deixou de atender à norma. "
+            "Veja as verificações.",
+        )
+        return None
+
+    def gerar_dxf(self) -> None:
+        if self.resultado is None or not self.resultado.atende:
+            return
+        det = self._detalhar()
+        if det is None:
+            return
+        from caliceme import dxf  # carregado só aqui para não atrasar a abertura
+
+        cfg, ent = self.dados
+        self._gravar(
+            "Salvar detalhamento", "calice.dxf", "DXF (*.dxf)",
+            lambda caminho: dxf.salvar(caminho, cfg, ent, det),
+        )
+
+    def _gravar(self, titulo: str, nome: str, filtro: str, gravar) -> None:
         pasta = QStandardPaths.writableLocation(
             QStandardPaths.StandardLocation.DocumentsLocation
         )
         caminho, _ = QFileDialog.getSaveFileName(
-            self, "Salvar relatório", str(Path(pasta) / "relatorio.rtf"),
-            "Rich Text (*.rtf);;Texto (*.txt)",
+            self, titulo, str(Path(pasta) / nome), filtro
         )
         if not caminho:
             return
+        QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
+        falha = None
         try:
-            salvar(caminho, self.texto_relatorio)
+            gravar(caminho)
         except OSError as erro:
-            QMessageBox.critical(self, "CaliceMe", f"Não foi possível salvar:\n{erro}")
+            falha = erro
+        finally:
+            QApplication.restoreOverrideCursor()
+        if falha is not None:
+            QMessageBox.critical(self, "CaliceMe", f"Não foi possível salvar:\n{falha}")
             return
         resposta = QMessageBox.question(
-            self, "CaliceMe", f"Relatório salvo em:\n{caminho}\n\nDeseja abri-lo?"
+            self, "CaliceMe", f"Arquivo salvo em:\n{caminho}\n\nDeseja abri-lo?"
         )
         if resposta == QMessageBox.StandardButton.Yes:
             QDesktopServices.openUrl(QUrl.fromLocalFile(caminho))
