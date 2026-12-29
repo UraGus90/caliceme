@@ -1,3 +1,3 @@
-"""CaliceMe: cálculo de armadura de cálice pré-moldado (NBR 9062/17)."""
+"""CaliceMe: cálculo de armadura de cálice pré-moldado (NBR 9062:2017)."""
 
-__version__ = "0.2"
+__version__ = "1.0"

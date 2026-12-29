@@ -1,11 +1,16 @@
-"""Relatório do cálculo, com o mesmo conteúdo do relatorio.rtf original."""
+"""Relatório do cálculo em texto ou RTF."""
 
 from __future__ import annotations
 
 from pathlib import Path
 
 from caliceme import __version__
-from caliceme.calculo import BITOLAS, Configuracao, Entrada, Resultado, quantidade_barras
+from caliceme.calculo import (
+    AVISO, BITOLAS, FALHA, GAMA_F, OK,
+    Configuracao, Entrada, Resultado, quantidade_barras,
+)
+
+ROTULOS = {OK: "ATENDE", AVISO: "ATENÇÃO", FALHA: "NÃO ATENDE"}
 
 
 def numero(valor: float, casas: int | None = None) -> str:
@@ -15,58 +20,70 @@ def numero(valor: float, casas: int | None = None) -> str:
     return f"{valor + 0.0:.15g}".replace(".", ",")
 
 
-def _armadura(nome: str, area: float | None) -> list[str]:
-    if area is None:
-        return [f"{nome}: NÃO CALCULADA (ver avisos)"]
-    if area <= 0:
-        return [f"{nome}: não exigida pelo cálculo (ver avisos)"]
-    linhas = [f"{nome}: {numero(area, 2)} cm²"]
-    linhas += [f"    {quantidade_barras(area, b)} Ø {numero(b)}" for b in BITOLAS]
-    return linhas
+def armaduras(res: Resultado) -> list[tuple[str, str, float | None]]:
+    """Nome, símbolo e área de cada armadura, por parede."""
+    return [
+        ("Vertical principal", "As,vp", res.as_vp),
+        ("Vertical secundária", "As,vs", res.as_vs),
+        ("Horizontal principal", "As,hp", res.as_hp),
+        ("Horizontal secundária", "As,hs", res.as_hs),
+    ]
 
 
 def gerar_texto(cfg: Configuracao, ent: Entrada, res: Resultado) -> str:
+    n = numero
+    situacao = "ATENDE" if res.atende else "NÃO ATENDE"
     linhas = [
-        f"## CaliceMe versão {__version__} ##",
-        "Cálculo de cálice de interface lisa e rugosa segundo a NBR 9062/17",
-        "#######################################################",
-        "PARÂMETROS ADOTADOS",
-        "## Geometria ##",
-        f"Interface: {cfg.interface}",
-        f"Folga: {numero(ent.folga)} cm",
-        f"Colarinho: {numero(ent.colarinho)} cm",
-        f"Pilar: {numero(ent.altura_pilar)} cm",
-        f"Altura do cálice: {numero(ent.altura_calice)} cm",
-        f"Largura do cálice: {numero(ent.colarinho)} cm",
-        f"Comprimento do cálice: {numero(ent.comprimento)} cm",
-        f"d': {numero(ent.d_linha)} cm",
-        "## Carregamentos ##",
-        f"Momento: {numero(ent.momento)} kNm",
-        f"Carga axial: {numero(ent.axial)} kN",
-        f"Carga transversal: {numero(ent.transversal)} kN",
-        "## Material ##",
-        f"Escoamento do aço: {numero(cfg.fyk)} MPa",
-        f"Concreto --> fck: {numero(cfg.fck)} MPa",
-        f"Cobrimento: {numero(cfg.cobrimento)} cm",
-        f"Coeficientes: γc = {numero(cfg.gama_c)}; γs = {numero(cfg.gama_s)}; "
-        f"γn = {numero(cfg.gama_n)}",
-        "##################",
-        "AVISOS",
-        *res.mensagens,
-        *(f"ATENÇÃO: {alerta}" for alerta in res.alertas),
-        "##################",
+        f"CaliceMe {__version__}",
+        "Cálculo de cálice com colarinho, interface lisa ou rugosa (NBR 9062:2017)",
+        "",
+        f"SITUAÇÃO: {situacao} às verificações realizadas",
+        "",
+        "GEOMETRIA (cm)",
+        f"Pilar: hp = {n(ent.altura_pilar)}; bp = {n(ent.largura_pilar)}",
+        f"Colarinho: L = {n(ent.comprimento)}; C = {n(ent.colarinho)}; "
+        f"f = {n(ent.folga)}; H = {n(ent.altura_calice)}; d' = {n(ent.d_linha)}",
+        f"Embutimento na fundação: h2 = {n(ent.embutimento_base)}",
+        "",
+        "AÇÕES CARACTERÍSTICAS",
+        f"Mk = {n(ent.momento)} kNm; Nk = {n(ent.axial)} kN; "
+        f"Vk = {n(ent.transversal)} kN; γf = {n(GAMA_F)} em todas as ações",
+        "",
+        "MATERIAIS E CRITÉRIOS",
+        f"fck (MPa): cálice {n(cfg.fck)}; enchimento {n(cfg.fck_enchimento)}; "
+        f"pilar {n(cfg.fck_pilar)}",
+        f"fyk = {n(cfg.fyk)} MPa; fyd adotado = {n(cfg.fyd, 1)} MPa",
+        f"γc = {n(cfg.gama_c)}; γs = {n(cfg.gama_s)}; γn = {n(cfg.gama_n)}",
+        f"Interface {cfg.interface.lower()}; junta com a fundação μ = {n(cfg.mu_junta)}",
+        f"Cobrimento = {n(cfg.cobrimento)} cm; tirante Ø {n(cfg.bitola)} mm",
+        f"Hd/Fd = {n(cfg.fracao_h)}; α = {n(cfg.alfa)}",
+        "",
         "RESULTADOS",
-        f"Comprimento de embutimento: {numero(100 * res.l_emb, 2)} cm",
-        f"Excentricidade (enb): {numero(100 * res.e_nb, 2)} cm",
-        f"Coeficiente de atrito: {numero(res.atrito, 3)}",
-        f"Hsfd: {numero(res.h_sfd, 2)} kN",
-        f"Nbd: {numero(res.n_bd, 2)} kN",
-        "##################",
-        "RESUMO DAS ARMADURAS",
-        *_armadura("Armadura vertical principal (As,vp)", res.as_vp),
-        *_armadura("Armadura vertical secundária (As,vs)", res.as_vs),
-        *_armadura("Armadura horizontal principal (As,hp)", res.as_hp),
-        *_armadura("Armadura horizontal secundária (As,hs)", res.as_hs),
+        f"Embutimento: mínimo {n(res.l_emb_min, 2)} cm; adotado {n(ent.embutimento)} cm",
+        f"Excentricidade enb = {n(res.e_nb, 2)} cm; posição a = {n(res.a, 2)} cm",
+        f"Coeficiente de atrito μ = {n(res.atrito, 3)}",
+        f"Hsfd = {n(res.h_sfd, 2)} kN; Nbd = {n(res.n_bd, 2)} kN",
+        f"Força por parede longitudinal γn·Hsfd/2 = {n(res.forca_parede, 2)} kN",
+        f"Relação a/d = {n(res.relacao_ad, 3)}",
+        "",
+        "VERIFICAÇÕES",
+        *(f"[{ROTULOS[v.situacao]}] {v.texto} (item {v.item})" for v in res.verificacoes),
+        "",
+        "ARMADURAS POR PAREDE",
+    ]
+    for nome, simbolo, area in armaduras(res):
+        if area is None:
+            linhas.append(f"{nome} ({simbolo}): NÃO CALCULADA, ver verificações")
+            continue
+        linhas.append(f"{nome} ({simbolo}): {n(area, 2)} cm²")
+        linhas.append(
+            "    " + "; ".join(f"{quantidade_barras(area, b)} Ø {n(b)}" for b in BITOLAS)
+        )
+    linhas += [
+        "",
+        f"As,vs inclui 1/4 da armadura de suspensão ({n(res.as_suspensao, 2)} cm² no total).",
+        "Não verificados: punção e flexão da fundação, ancoragens, fissuração, "
+        "situações transitórias e combinações com força axial favorável reduzida.",
     ]
     return "\n".join(linhas) + "\n"
 

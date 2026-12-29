@@ -1,44 +1,65 @@
 # CaliceMe
 
-Cálculo de armadura de cálice pré-moldado de interface lisa e rugosa (NBR 9062/17).
-Versão em Python do programa C# de 2018, refeita a partir do código descompilado
-que está em `calice_concreto/`.
+Cálculo de armadura de cálice pré-moldado com colarinho, de interface lisa ou
+rugosa, segundo a NBR 9062:2017. É a versão em Python do programa C# de 2018,
+cujo código descompilado está em `calice_concreto/`.
 
 ## Uso
 
-Dois cliques em `CaliceMe.pyw`, ou `python -m caliceme` nesta pasta. Requer
-Python 3.10 ou mais novo, sem bibliotecas externas.
+Quem não tem Python usa o `CaliceMe.exe`. Para rodar pelo código (Python 3.10+):
 
-1. Em **Projeto > Configurações**, escolha materiais, fase e interface.
-2. Preencha geometria (cm) e cargas características (kN, kNm), em módulo.
-3. **CALCULAR** abre o relatório, que pode ser salvo em `.rtf` ou `.txt`.
+```
+python -m pip install -r requirements.txt
+python -m caliceme
+```
+
+Medidas em cm, forças em kN e momento em kNm, com valores característicos em
+módulo. Todas as ações são majoradas por γf = 1,4. Se a força axial for
+favorável, calcule também a combinação com Nk mínimo.
+
+Para gerar o executável em `dist/`, rode `build.ps1` no PowerShell.
 
 ## Arquivos
 
-- `caliceme/calculo.py`: fórmulas, sem dependência da interface
+- `caliceme/calculo.py`: fórmulas e verificações, com o item da norma ao lado
 - `caliceme/relatorio.py`: texto e gravação do relatório
-- `caliceme/interface.py`: janelas
-- `tests/`: testes (`python -m pytest`). O gabarito tem 600 casos calculados
-  pelas classes C# originais compiladas.
+- `caliceme/interface.py`, `desenho.py`, `tema.py`: janela, desenhos e cores
+- `tests/`: `python -m pytest`. `gabarito_csharp.txt` tem 600 casos calculados
+  pelas classes C# originais compiladas
 
-## Diferenças para o original
+## O que mudou em relação ao cálculo de 2018
 
-- γc e γs informados valem em todo o cálculo. Antes, 1,4 (concreto) e 1,15
-  (armadura mínima do tirante) eram fixos. Com os valores padrão nada muda.
-- Armadura não calculada aparece como "NÃO CALCULADA", e não como 0 cm².
-- Entradas inválidas são recusadas, e ponto e vírgula valem como decimal.
-- O relatório traz alertas para L menor que o embutimento, biela com largura
-  negativa, Hsfd ≤ 0 e Nbd < 0.
+| Assunto | Antes | Agora | Item |
+|---|---|---|---|
+| Hsfd fora da grande excentricidade | enb = h/4 e a = Lemb/10 sempre | enb, a e μ interpolados | 7.7.3.3 e 7.7.3.4 |
+| Embutimento | L informado não era comparado | L + h2 usado no cálculo e comparado ao mínimo, com piso de 40 cm | 7.7.2 |
+| γn | 1,1 ou 1,2 pela "fase", só no consolo | pelo sistema estrutural, também em As,hp e no contato | 7.7.1.2 e 7.3.1.1 |
+| Tensão de contato | fck do cálice e pilar quadrado | menor fcd dos três concretos e largura real do pilar | 7.7.3.6 |
+| Armadura de suspensão | 0,5 Nbd / fyd | α Nd / fyd | 7.7.3.7 |
+| Biela do consolo curto | largura podia ser negativa, limite fcd | faixa de 0,2 Lemb, limite 0,85 fcd | Figura 27 e 7.3.4.1 |
+| Consolo muito curto | parava se τwu passasse do teto | τwu limitado ao teto, τ calculada com d | 7.3.4.2 |
+| Junta com a fundação | μ de 1,4 ou 1,0 | 1,4, 1,0 ou 0,6 | 7.3.5.4 |
+| Costura | mínimo em parte dos casos | mínimo de 0,15b cm²/m sempre | 7.3.6 |
+| Aço | fyd sem teto | fyd ≤ 435 MPa, CA-60 reprovado no tirante | 7.3.6 e 7.3.3.10 |
+| Mínimos e detalhes | não verificados | 0,25C por parede, C ≥ 15 cm, bitola, posição do tirante | 7.7.5 e 7.3.3 |
 
-## Pontos do cálculo a conferir
+## Interpretações adotadas
 
-Mantidos como no original:
+A norma deixa margem nestes pontos:
 
-- Hsfd usa sempre enb = hp/4 e posição lemb/10 (grande excentricidade), mesmo
-  quando enb e d_a são interpolados para outra faixa de Mk/(Nk·hp).
-- Hsfd usa o embutimento calculado, e não o L informado.
-- A tensão de contato considera pilar quadrado (largura = hp).
-- No consolo curto, a largura da biela pode ficar negativa. A verificação
-  então não reprova.
-- No consolo muito curto, a tensão resistente acima de 0,27(1 - fck/250)fcd
-  interrompe o cálculo, em vez de ser limitada a esse valor.
+- A interpolação de 7.7.3.4 é feita em enb, a e μ, e não no Hsfd final.
+- A equação de Hsfd foi reescrita, pelo equilíbrio do pilar, para enb e a
+  quaisquer. Na grande excentricidade ela é a da norma.
+- As paredes longitudinais são tratadas como consolos (7.3) com a carga a
+  0,1 Lemb do topo. A biela nasce na faixa de 0,2 Lemb, com carga indireta.
+- Hd/Fd = 0,8 no tirante vem do programa original e corresponde a junta a seco
+  (7.3.9). A Figura 27 não mostra essa força. O valor é editável.
+- Os mínimos de 7.7.5.7 são aplicados a cada parede.
+- Os cobrimentos por classe são os do programa original. Não foram conferidos
+  com a NBR 6118.
+
+## Fora do escopo
+
+Interface com chaves de cisalhamento, pilar tracionado, pressões na parede
+posterior quando h2 < 0,1 Lemb, a/d > 1, punção e flexão da fundação,
+ancoragens, fissuração e situações transitórias.
