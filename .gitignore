@@ -1,0 +1,15 @@
+__pycache__/
+.pytest_cache/
+.venv/
+build/
+dist/
+
+# Restos do Visual Studio
+.vs/
+obj/
+
+# Biblioteca da Microsoft descompilada, sem uso no programa
+System.Dynamic/
+
+# Norma ABNT: cópia licenciada, não redistribuir
+*.pdf
