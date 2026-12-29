@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2018-2026 Gustavo Guimarães Cruz
+# SPDX-License-Identifier: GPL-3.0-only
 """Confere o cálculo com a NBR 9062:2017 e com o programa C# de 2018.
 
 gabarito_csharp.txt vem das classes C# originais compiladas. Ele vale para o

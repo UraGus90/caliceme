@@ -19,6 +19,21 @@ favorável, calcule também a combinação com Nk mínimo.
 
 Para gerar o executável em `dist/`, rode `build.ps1` no PowerShell.
 
+## Licença
+
+Copyright © 2018-2026 Gustavo Guimarães Cruz
+
+O CaliceMe é software livre: você pode redistribuí-lo e modificá-lo nos termos
+da GNU General Public License, versão 3, publicada pela Free Software
+Foundation. Ele é distribuído na expectativa de ser útil, mas SEM NENHUMA
+GARANTIA, nem mesmo a garantia implícita de comercialização ou de adequação a
+um fim específico. Veja o arquivo [LICENSE](LICENSE).
+
+A licença vale também para o código C# de 2018 em `calice_concreto/`. Ela não
+alcança os relatórios e desenhos que você gera com o programa. As bibliotecas
+do executável têm licenças próprias, em
+[LICENCAS-TERCEIROS.txt](LICENCAS-TERCEIROS.txt).
+
 ## Arquivos
 
 - `caliceme/calculo.py`: fórmulas e verificações, com o item da norma ao lado

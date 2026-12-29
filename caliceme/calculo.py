@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2018-2026 Gustavo Guimarães Cruz
+# SPDX-License-Identifier: GPL-3.0-only
 """Cálculo de cálice com colarinho, interfaces lisa ou rugosa (NBR 9062:2017).
 
 Unidades: forças em kN, momento em kNm, tensões em MPa, comprimentos em cm e

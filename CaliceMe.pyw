@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2018-2026 Gustavo Guimarães Cruz
+# SPDX-License-Identifier: GPL-3.0-only
 """Abre o CaliceMe com dois cliques, sem janela de console."""
 
 import ctypes

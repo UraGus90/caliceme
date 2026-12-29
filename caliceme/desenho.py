@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2018-2026 Gustavo Guimarães Cruz
+# SPDX-License-Identifier: GPL-3.0-only
 """Planta e corte do cálice, desenhados em proporção com as medidas digitadas."""
 
 from __future__ import annotations

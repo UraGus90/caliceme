@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2018-2026 Gustavo Guimarães Cruz
+# SPDX-License-Identifier: GPL-3.0-only
 """Relatório do cálculo em texto ou RTF."""
 
 from __future__ import annotations

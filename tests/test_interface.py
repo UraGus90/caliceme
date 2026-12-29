@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2018-2026 Gustavo Guimarães Cruz
+# SPDX-License-Identifier: GPL-3.0-only
 import os
 
 import pytest
@@ -5,10 +7,10 @@ import pytest
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 pytest.importorskip("PySide6")
 
-from PySide6.QtCore import Qt  # noqa: E402
+from PySide6.QtCore import QSettings, Qt  # noqa: E402
 from PySide6.QtWidgets import QApplication, QComboBox, QMessageBox  # noqa: E402
 
-from caliceme.interface import CAMPOS, JanelaPrincipal, ler_numero  # noqa: E402
+from caliceme.interface import CAMPOS, JanelaPrincipal, ler_numero, traduzir  # noqa: E402
 
 DADOS = {
     "altura_pilar": "40", "largura_pilar": "40", "comprimento": "72",
@@ -21,7 +23,13 @@ DADOS = {
 
 
 @pytest.fixture
-def janela():
+def janela(tmp_path, monkeypatch):
+    """Janela com preferências em arquivo temporário, sem tocar no registro."""
+    arquivo = str(tmp_path / "preferencias.ini")
+    monkeypatch.setattr(
+        "caliceme.interface.QSettings",
+        lambda *_: QSettings(arquivo, QSettings.Format.IniFormat),
+    )
     app = QApplication.instance() or QApplication([])
     j = JanelaPrincipal()
     j.show()
@@ -110,3 +118,28 @@ def test_gera_dxf_corrigindo_d_linha(janela, tmp_path, monkeypatch):
     assert "d'" in perguntas[0] and "salvo" in perguntas[1]
     assert janela.controles["d_linha"].text() == "6,7"
     assert janela.resultado.atende and arquivo.stat().st_size > 10_000
+
+
+def test_sobre_traz_licencas(janela):
+    assert traduzir(QApplication.instance())
+    sobre = janela._janela_sobre()
+    assert "GNU GPL" in sobre.text() and "Gustavo Guimarães Cruz" in sobre.text()
+    for trecho in ("GNU GENERAL PUBLIC LICENSE", "GNU LESSER", "ezdxf", "NumPy"):
+        assert trecho in sobre.detailedText()
+    botoes = [b.text().replace("&", "").lower() for b in sobre.buttons()]
+    assert any("detalhes" in b for b in botoes), botoes
+
+
+def test_botao_alterna_e_lembra_o_tema(janela):
+    preencher(janela)
+    janela.calcular()
+    inicial = janela.tema
+    janela.botao_tema.click()
+    trocado = janela.tema
+    assert trocado is not inicial and janela.desenho.tema is trocado
+    assert janela.resultado is not None  # não perde o cálculo
+    outra = JanelaPrincipal()
+    assert outra.tema is trocado
+    outra.close()
+    janela.botao_tema.click()
+    assert janela.tema is inicial

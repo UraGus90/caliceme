@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2018-2026 Gustavo Guimarães Cruz
+# SPDX-License-Identifier: GPL-3.0-only
 """Cores e folha de estilo, em versões clara e escura."""
 
 from __future__ import annotations
@@ -79,6 +81,7 @@ def estilo(t: Tema) -> str:
     QPushButton:hover {{ border-color: {t.destaque}; color: {t.destaque}; }}
     QPushButton:focus {{ border: 2px solid {t.destaque}; padding: 5px 13px; }}
     QPushButton:disabled {{ color: {t.suave}; background: {t.fundo}; }}
+    #icone, #icone:focus {{ padding: 6px; }}
     #principal {{ background: {t.destaque}; color: {t.sobre_destaque};
         border: 2px solid {t.destaque}; font-weight: 600; padding: 8px 14px; }}
     #principal:hover, #principal:pressed {{ background: {t.destaque_forte};

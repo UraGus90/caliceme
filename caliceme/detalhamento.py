@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2018-2026 Gustavo Guimarães Cruz
+# SPDX-License-Identifier: GPL-3.0-only
 """Arranjo das barras do cálice a partir das áreas calculadas.
 
 Cada parede recebe estribos fechados próprios, que se cruzam nos cantos, e

@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2018-2026 Gustavo Guimarães Cruz
+# SPDX-License-Identifier: GPL-3.0-only
 """Janela principal do CaliceMe, em Qt (PySide6)."""
 
 from __future__ import annotations
@@ -6,7 +8,9 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
-from PySide6.QtCore import QEvent, QStandardPaths, Qt, QUrl
+from PySide6.QtCore import (
+    QEvent, QLibraryInfo, QSettings, QSize, QStandardPaths, Qt, QTranslator, QUrl,
+)
 from PySide6.QtGui import QColor, QDesktopServices, QIcon, QKeySequence, QShortcut
 from PySide6.QtWidgets import (
     QAbstractItemView, QApplication, QComboBox, QFileDialog, QFrame, QGridLayout,
@@ -24,10 +28,17 @@ from caliceme.detalhamento import Detalhamento, DetalhamentoInviavel, detalhar
 from caliceme.relatorio import ROTULOS, armaduras, gerar_texto, numero, salvar
 from caliceme.tema import CLARO, ESCURO, RECURSOS, estilo
 
+TEMAS = {"claro": Qt.ColorScheme.Light, "escuro": Qt.ColorScheme.Dark}
+REPOSITORIO = "https://github.com/UraGus90/caliceme"
+LICENCAS = ("LICENSE", "LICENCAS-TERCEIROS.txt")  # na raiz do projeto e do pacote
 SOBRE = f"""<h3>CaliceMe {__version__}</h3>
 <p>Programa para fins acadêmicos desenvolvido por Gustavo Guimarães Cruz.</p>
 <p>Cálculo de armadura de cálice pré-moldado com colarinho, de interface lisa ou
 rugosa, segundo a NBR 9062:2017.</p>
+<p>Copyright © 2018-2026 Gustavo Guimarães Cruz. Software livre sob a licença
+<a href="https://www.gnu.org/licenses/gpl-3.0.html">GNU GPL versão 3</a>, SEM NENHUMA
+GARANTIA. Os textos completos estão em "Mostrar detalhes".</p>
+<p>Código-fonte: <a href="{REPOSITORIO}">{REPOSITORIO}</a></p>
 <p>Os resultados, bem como a utilização do programa, são de total responsabilidade
 do usuário.</p>
 <p>Bugs ou dúvidas de utilização: ggcengc@gmail.com</p>"""
@@ -136,9 +147,14 @@ class JanelaPrincipal(QWidget):
         QShortcut(QKeySequence.StandardKey.Save, self, self.salvar_relatorio)
         for tecla in (Qt.Key.Key_Return, Qt.Key.Key_Enter):
             QShortcut(QKeySequence(tecla), self, self.calcular)
+        # A escolha feita no botão vale mais que o tema do Windows
+        self.preferencias = QSettings("CaliceMe", "CaliceMe")
         dicas = QApplication.styleHints()
+        salvo = TEMAS.get(self.preferencias.value("tema"))
+        if salvo is not None:
+            dicas.setColorScheme(salvo)
         dicas.colorSchemeChanged.connect(self.aplicar_tema)
-        self.aplicar_tema(dicas.colorScheme())
+        self.aplicar_tema(salvo or dicas.colorScheme())
         self.controles["altura_pilar"].setFocus()
 
     # Montagem -------------------------------------------------------------
@@ -236,10 +252,14 @@ class JanelaPrincipal(QWidget):
         self.botao_dxf.clicked.connect(self.gerar_dxf)
         self._liberar_dxf(None)
         sobre = QPushButton("Sobre")
-        sobre.clicked.connect(lambda: QMessageBox.about(self, "Sobre", SOBRE))
+        sobre.clicked.connect(lambda: self._janela_sobre().exec())
         topo.addWidget(self.botao_dxf)
         topo.addWidget(self.botao_salvar)
         topo.addWidget(sobre)
+        self.botao_tema = QPushButton(objectName="icone")
+        self.botao_tema.setIconSize(QSize(18, 18))
+        self.botao_tema.clicked.connect(self.alternar_tema)
+        topo.addWidget(self.botao_tema)
         coluna.addLayout(topo)
 
         cartao, leiaute = self._cartao()
@@ -307,10 +327,21 @@ class JanelaPrincipal(QWidget):
     def aplicar_tema(self, esquema) -> None:
         self.tema = ESCURO if esquema == Qt.ColorScheme.Dark else CLARO
         self.setStyleSheet(estilo(self.tema))
+        escuro = self.tema is ESCURO
+        dica = f"Mudar para o tema {'claro' if escuro else 'escuro'}"
+        self.botao_tema.setIcon(QIcon(str(RECURSOS / ("sol.svg" if escuro else "lua.svg"))))
+        self.botao_tema.setToolTip(dica)
+        self.botao_tema.setAccessibleName(dica)
         self.desenho.tema = self.tema
         self.desenho.update()
         if self.resultado is not None:
             self._mostrar(self.resultado)
+
+    def alternar_tema(self) -> None:
+        nome = "claro" if self.tema is ESCURO else "escuro"
+        self.preferencias.setValue("tema", nome)
+        QApplication.styleHints().setColorScheme(TEMAS[nome])  # muda também a moldura
+        self.aplicar_tema(TEMAS[nome])
 
     def eventFilter(self, objeto, evento) -> bool:
         if evento.type() == QEvent.Type.FocusIn:
@@ -363,6 +394,18 @@ class JanelaPrincipal(QWidget):
         else:
             dica = "Indisponível: há verificações da norma não atendidas"
         self.botao_dxf.setToolTip(dica)
+
+    def _janela_sobre(self) -> QMessageBox:
+        raiz = Path(__file__).parent.parent
+        janela = QMessageBox(self)
+        janela.setWindowTitle("Sobre")
+        janela.setIconPixmap(self.windowIcon().pixmap(64, 64))
+        janela.setTextFormat(Qt.TextFormat.RichText)
+        janela.setText(SOBRE)
+        janela.setDetailedText(
+            "\n\n".join((raiz / nome).read_text("utf-8") for nome in LICENCAS)
+        )
+        return janela
 
     def _mostrar_erro(self, texto: str) -> None:
         self.erro.setText(texto)
@@ -549,8 +592,16 @@ class JanelaPrincipal(QWidget):
             QDesktopServices.openUrl(QUrl.fromLocalFile(caminho))
 
 
+def traduzir(app: QApplication) -> bool:
+    """Botões padrão do Qt (Sim, Não, Mostrar detalhes) em português."""
+    tradutor = QTranslator(app)
+    pasta = QLibraryInfo.path(QLibraryInfo.LibraryPath.TranslationsPath)
+    return tradutor.load("qtbase_pt_BR", pasta) and app.installTranslator(tradutor)
+
+
 def main() -> None:
     app = QApplication(sys.argv)
+    traduzir(app)
     app.setStyle("Fusion")
     janela = JanelaPrincipal()
     janela.show()
